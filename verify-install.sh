@@ -25,6 +25,32 @@ check() {
     fi
 }
 
+check_ver() {
+    TOTAL=$((TOTAL + 1))
+    local desc="$1" cmd="$2"
+    local ver
+    if command -v "$cmd" &>/dev/null; then
+        ver=$("$cmd" --version 2>/dev/null | head -1)
+        pass "$desc  ${ver:+(${ver})}"
+    else
+        fail "$desc"
+        ERRORS=$((ERRORS + 1))
+    fi
+}
+
+check_pkg() {
+    TOTAL=$((TOTAL + 1))
+    local desc="$1" pkg="$2"
+    if dpkg -l "$pkg" 2>/dev/null | awk '{print $1}' | grep -q "^ii"; then
+        local ver
+        ver=$(dpkg -l "$pkg" 2>/dev/null | awk '/^ii/ {print $3}')
+        pass "$desc  (${ver})"
+    else
+        fail "$desc"
+        ERRORS=$((ERRORS + 1))
+    fi
+}
+
 echo ''
 echo -e "${CYAN}═══════════════════════════════════════════${NC}"
 echo -e "${CYAN}  DevBox Verification${NC}"
@@ -39,17 +65,17 @@ check "Python 3 available" python3 --version
 check "ca-certificates installed" test -d /usr/share/ca-certificates
 check "python3-venv available" python3 -c "import venv"
 check "Git installed" git --version
-check "Node.js installed" node --version
-check "npm installed" npm --version
-check "Docker CLI" docker --version
+check_ver "Node.js" node
+check_ver "npm" npm
+check_ver "Docker CLI" docker
 check "Docker Compose plugin" docker compose version
-check "neovim installed" nvim --version
-check "tmux installed" tmux -V
-check "ripgrep installed" rg --version
-check "jq installed" jq --version
-check "fastfetch installed" fastfetch --version
-check "bat (batcat symlink)" bat --version
-check "fd (fdfind symlink)" fd --version
+check_ver "neovim" nvim
+check_ver "tmux" tmux
+check_ver "ripgrep" rg
+check_ver "jq" jq
+check_ver "fastfetch" fastfetch
+check_ver "bat (batcat symlink)" bat
+check_ver "fd (fdfind symlink)" fd
 
 # ── Python virtual environments ─────────────────
 echo ''
@@ -69,7 +95,6 @@ if python3 -m pip --version >/dev/null 2>&1; then
 else
     pass "pip not present at all (also fine)"
 fi
-# Verify pip is NOT installed as a system package
 if dpkg -l python3-pip >/dev/null 2>&1; then
     fail "python3-pip system package is installed (against policy)"
     ERRORS=$((ERRORS + 1))
@@ -91,6 +116,20 @@ if systemctl is-active docker >/dev/null 2>&1; then
 else
     skip "Docker service not running (restart LXC or start manually)"
 fi
+
+# ── Optional tools ──────────────────────────────
+echo ''
+echo -e "${YELLOW}[ Optional Tools ]${NC}"
+check_ver "GitHub CLI" gh
+check_ver "VS Code" code
+check_pkg "xrdp" xrdp
+
+# ── Project directories ─────────────────────────
+echo ''
+echo -e "${YELLOW}[ Project Directories ]${NC}"
+check "~/Projects/GitHub" test -d "${HOME}/Projects/GitHub"
+check "~/Projects/ESP32" test -d "${HOME}/Projects/ESP32"
+check "~/Projects/Arduino" test -d "${HOME}/Projects/Arduino"
 
 # ── Summary ─────────────────────────────────────
 echo ''
